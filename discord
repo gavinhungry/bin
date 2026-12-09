@@ -3,7 +3,7 @@
 DISCORD_DIR=$XDG_CONFIG_HOME/discord
 
 DISCORD_APP=$(/usr/share/discord/updater_bootstrap --no-gui \
-  $DISCORD_DIR stable https://updates.discord.com)
+  $DISCORD_DIR stable)
 
 DISCORD_BIN=$DISCORD_DIR/"$DISCORD_APP"/Discord
 
