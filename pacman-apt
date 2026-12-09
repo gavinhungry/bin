@@ -1,0 +1,178 @@
+#!/bin/bash
+#
+# pacman-apt - translate a pacman command into its apt/dpkg equivalent.
+#
+# This does NOT execute anything. It just prints the command you should
+# run, to help train your brain on apt (Debian, Ubuntu and friends).
+#
+# Usage: pacman-apt <pacman-args...>
+#   e.g. pacman-apt -Qi bash  ->  dpkg -s bash
+#
+set -euo pipefail
+
+prog=${0##*/}
+
+usage() {
+  cat <<EOF
+$prog - show the apt/dpkg command equivalent to a pacman command
+
+Usage: $prog <pacman-args...>
+
+Examples:
+  $prog -S firefox        # apt install firefox
+  $prog -Syu              # apt update && apt upgrade
+  $prog -Qi bash          # dpkg -s bash
+  $prog -Qo /usr/bin/ls   # dpkg -S /usr/bin/ls
+EOF
+}
+
+if [[ $# -eq 0 ]]; then
+  usage >&2
+  exit 2
+fi
+
+# The first argument carries the operation + its sub-option letters bundled
+# together, pacman-style (e.g. -Qi, -Syu, -Rns). Split it into the leading
+# operation letter and the trailing modifier letters. Everything after $1 is
+# treated as targets (package names, files, search terms) and passed through.
+op_arg=$1
+shift
+targets=("$@")
+
+if [[ $op_arg != -* || $op_arg == -- ]]; then
+  echo "$prog: expected a pacman operation flag (e.g. -S, -Q, -R), got '$op_arg'" >&2
+  exit 2
+fi
+
+# Strip the leading dash, take the first letter as the operation, the rest as
+# modifiers. Keep the original modifier order for user-facing messages, and a
+# sorted copy for matching so -Rns and -Rsn behave the same.
+letters=${op_arg#-}
+op=${letters:0:1}
+mods=${letters:1}
+mods_orig=$mods
+if [[ -n $mods ]]; then
+  mods=$(printf '%s' "$mods" | grep -o . | sort | tr -d '\n')
+fi
+
+# Render the trailing targets as a space-prefixed, shell-safe string.
+tgt() {
+  local out="" t q
+  for t in "${targets[@]}"; do
+    printf -v q ' %q' "$t"
+    out+=$q
+  done
+  printf '%s' "$out"
+}
+
+# Like tgt, but prefix bare filenames with ./ so apt treats them as local
+# .deb files rather than package names.
+tgt_local() {
+  local out="" t q
+  for t in "${targets[@]}"; do
+    [[ $t == */* ]] || t=./$t
+    printf -v q ' %q' "$t"
+    out+=$q
+  done
+  printf '%s' "$out"
+}
+
+# Emit a "no direct equivalent" note. $1 = reason, $2 = optional suggestion.
+note() {
+  printf '# no direct equivalent: %s\n' "$1"
+  if [[ -n ${2:-} ]]; then
+    printf '# closest: %s\n' "$2"
+  fi
+}
+
+case $op in
+S)
+  case $mods in
+  "")    printf 'apt install%s\n' "$(tgt)" ;;
+  s)     printf 'apt search%s\n' "$(tgt)" ;;
+  i)     printf 'apt show%s\n' "$(tgt)" ;;
+  ii)
+    printf 'apt show%s\n' "$(tgt)"
+    printf 'apt-cache rdepends%s\n' "$(tgt)"
+    ;;
+  u)     printf 'apt upgrade%s\n' "$(tgt)" ;;
+  y)     printf 'apt update\n' ;;
+  uy)                                     # -Syu (modifiers sorted to 'uy')
+    printf 'apt update && apt upgrade\n'
+    printf '# note: use apt full-upgrade to also allow package removals\n'
+    ;;
+  w)     printf 'apt download%s\n' "$(tgt)" ;;
+  g)
+    if [[ ${#targets[@]} -gt 0 ]]; then
+      note "pacman -Sg (apt has no package groups; tasks/metapackages instead)" \
+        "tasksel --task-packages$(tgt)"
+    else
+      printf 'tasksel --list-tasks\n'
+    fi
+    ;;
+  c)     printf 'apt autoclean\n' ;;
+  cc)    printf 'apt clean\n' ;;
+  *)     note "pacman -S$mods_orig" "apt install$(tgt)" ;;
+  esac
+  ;;
+R)
+  case $mods in
+  "")  printf 'apt remove%s\n' "$(tgt)" ;;
+  s)   printf 'apt autoremove%s\n' "$(tgt)" ;;   # also prunes unused deps
+  n)   printf 'apt purge%s\n' "$(tgt)" ;;
+  ns)  printf 'apt autoremove --purge%s\n' "$(tgt)" ;;
+  *)   note "pacman -R$mods_orig" "apt remove$(tgt)" ;;
+  esac
+  ;;
+Q)
+  case $mods in
+  "")  printf 'apt list --installed\n' ;;
+  i)   printf 'dpkg -s%s\n' "$(tgt)" ;;
+  l)   printf 'dpkg -L%s\n' "$(tgt)" ;;
+  o)   printf 'dpkg -S%s\n' "$(tgt)" ;;
+  s)
+    if [[ ${#targets[@]} -gt 0 ]]; then
+      qs_terms=""
+      for t in "${targets[@]}"; do qs_terms+=" \"*$t*\""; done
+      printf 'apt list --installed%s\n' "$qs_terms"
+    else
+      printf 'apt list --installed\n'
+    fi
+    ;;
+  e)   printf 'apt-mark showmanual\n' ;;
+  dt)  printf 'apt autoremove --dry-run\n' ;;
+  m)   note "pacman -Qm (foreign packages)" "aptitude search '~o'" ;;
+  c)   printf 'apt changelog%s\n' "$(tgt)" ;;
+  k)   printf 'dpkg --verify%s\n' "$(tgt)" ;;
+  *)   note "pacman -Q$mods_orig" ;;
+  esac
+  ;;
+F)
+  case $mods in
+  ""|s) printf 'apt-file search%s\n' "$(tgt)" ;;
+  l)    printf 'apt-file list%s\n' "$(tgt)" ;;
+  y)    printf 'apt-file update\n' ;;
+  *)    note "pacman -F$mods_orig" "apt-file search$(tgt)" ;;
+  esac
+  ;;
+U)
+  printf 'apt install%s\n' "$(tgt_local)" ;;  # local .deb install
+D)
+  note "pacman -D (database operations)" "apt-mark auto|manual <pkg>" ;;
+T)
+  note "pacman -T (dependency test)" ;;
+V|h|-)
+  if [[ $op_arg == --help || $op_arg == -h ]]; then
+    usage
+  elif [[ $op_arg == --version ]]; then
+    printf '%s (pacman->apt translator)\n' "$prog"
+  else
+    echo "$prog: unrecognized operation '$op_arg'" >&2
+    exit 2
+  fi
+  ;;
+*)
+  echo "$prog: unrecognized pacman operation '-$op'" >&2
+  exit 2
+  ;;
+esac
