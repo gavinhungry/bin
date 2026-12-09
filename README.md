@@ -5,6 +5,7 @@ A collection of utility scripts.
 | Script                  | Description                                                            |
 | ----------------------- | ---------------------------------------------------------------------- |
 | `adb-install-apkm`      | Install compatible APK splits from an APKM bundle via ADB              |
+| `api-key-gen`           | Generate a random API key with optional vendor/type/env prefix         |
 | `arch-archive-dl`       | Download a package and its signature from the Arch Linux Archive       |
 | `arp-ip`                | Resolve a MAC address to an IP address via ARP                         |
 | `asound-id`             | Get ALSA sound card ID by name                                         |
@@ -130,9 +131,10 @@ A collection of utility scripts.
 | `nvme-temp`             | Show NVMe drive temperature                                            |
 | `one`                   | Run a program only if it is not already running                        |
 | `open`                  | Open files or URLs with xdg-open                                       |
-| `opencode`              | Wrap opencode with API key loading from pass and stdin drain           |
+| `opencode`              | Run opencode in a Bubblewrap sandbox confined to a workspace           |
 | `os-name`               | Print the OS pretty name from /etc/os-release                          |
 | `pacfiles`              | Shortcut for `tmpfiles --pac`                                          |
+| `pacman-apt`            | Translate a pacman command to its apt/dpkg equivalent                  |
 | `pacman-dev-upgrade`    | Upgrade VCS (git/hg/svn/bzr) packages                                  |
 | `pacman-dnf`            | Translate a pacman command to its dnf/rpm equivalent                   |
 | `pacman-lastsync`       | Show the last pacman mirror sync time                                  |
