@@ -1,6 +1,6 @@
 #!/bin/bash
 
-exec rofi -kb-cancel 'Escape,XF86Open' -disable-history \
+exec rofi -kb-cancel 'Escape,XF86Tools' -disable-history \
   -modi combi -show combi -combi-modi run \
   -drun-display-format "{name}" -drun-match-fields name \
   -sort -sorting-method levenshtein \
