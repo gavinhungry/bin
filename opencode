@@ -540,6 +540,9 @@ done
   --ro-bind-try /etc/ssl /etc/ssl \
   --ro-bind-try /etc/ca-certificates /etc/ca-certificates \
   --ro-bind-try /etc/pki /etc/pki \
+  --ro-bind-try /etc/fonts /etc/fonts \
+  --ro-bind-try /usr/share /usr/share \
+  --ro-bind-try /usr/include /usr/include \
   --ro-bind "$OPENCODE_INSTALL_DIR" /opt/opencode \
   --dir "$HOME" \
   "${LINK_BIND_ARGS[@]}" \
